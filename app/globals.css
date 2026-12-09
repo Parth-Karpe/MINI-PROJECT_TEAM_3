@@ -465,8 +465,11 @@ tr:hover td:not(.weekly-grid td) {
 .portal-login-card {
   width: min(100%, 490px);
   padding: clamp(20px, 6vw, 36px);
-  background: var(--panel);
-  border: 1px solid var(--bd);
+  /* About 18% see-through, with a soft frosted blur so text stays crisp over the photo. */
+  background: rgba(255, 255, 255, .82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, .6);
   border-radius: 18px;
   box-shadow: 0 18px 50px rgba(20, 40, 75, .28);
 }

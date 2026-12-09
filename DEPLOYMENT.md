@@ -1,62 +1,53 @@
-# Vercel testing preview
+# Deployment
 
-Verified preview: https://mini-project-team-3-preview-3kis2434o.vercel.app
+The app runs as two Vercel projects in the `01fe24bci062-6092s-projects` team:
 
-Vercel project: `parthkarpe5-cmyks-projects/mini-project-team-3-preview`.
-This preview requires Vercel sign-in/access. The initial project deployment
-also created a production alias automatically; use the verified preview URL
-above, as the initial alias predates the API upload exclusion correction.
+| Project | What it serves | How it deploys |
+|---|---|---|
+| `mini-project-team-3` | the Next.js website, https://mini-project-team-3.vercel.app | automatically on every push to `main` |
+| `smart-campus-engine` | the Python engine, https://smart-campus-engine.vercel.app | **by hand with the Vercel CLI** (see below) |
 
-Validation on 1 November 2026: 26 JavaScript tests and 16 Python tests passed;
-TypeScript checking and local/Vercel production builds passed. The hosted
-catalog API returned the seeded data. The engine health endpoint correctly
-reports the missing hosted engine configuration.
+The website reaches the engine through `ALGORITHM_ENGINE_URL`
+(`https://smart-campus-engine.vercel.app`) and proves itself with
+`CAMPUS_GATEWAY_SECRET`, which must be the same in both projects. The engine
+stores its workflow state in Supabase through `CAMPUS_DATABASE_URL`.
 
-Dependency audit: 5 findings (2 moderate, 1 high, 2 critical), involving
-Next.js's nested PostCSS and development Vitest/mocker/tinypool dependencies.
-Major upgrades were not forced as part of this deployment preparation.
-Changes are local and deployed, not pushed back to GitHub. GitHub connector
-access still requires authorization for the Parth-Karpe account if future
-commits or automatic Git deployments are wanted.
+## Deploying the Python engine
 
-Source: Parth-Karpe/MINI-PROJECT_TEAM_3, main at
-013981b3a0fb9bb8166323f44b5b45182bf99393 (downloaded through the existing signed-in browser).
+Do **not** deploy the engine from GitHub: the root `vercel.json` selects
+Next.js, so a Git build of this repo in the engine project produces the
+website, not the engine. The engine project's *Ignored Build Step*
+(Settings → Build and Deployment) is set to a command that always succeeds
+(e.g. `exit 0`) so pushes skip it. Keep it that way.
 
-## Frontend
+Instead, build the engine bundle and upload it with the CLI:
 
-Use the repository root, Next.js framework preset, `npm ci`, and `npm run build`.
-Leave the output directory at its Next.js default. Deploy with `vercel deploy`
-for a preview. No secrets are required for a UI-only preview.
+```bash
+python scripts/build_engine_bundle.py      # writes build/engine/
+cd build/engine
+vercel link --project smart-campus-engine --scope 01fe24bci062-6092s-projects --yes   # first time only
+vercel deploy --scope 01fe24bci062-6092s-projects          # preview: check it builds
+vercel deploy --prod --scope 01fe24bci062-6092s-projects   # production
+```
 
-`.vercelignore` excludes the separate Python `api/` directory so it is not
-mistaken for Vercel functions, along with credentials and local data files.
+The bundle is `deploy/engine/` (FastAPI entry `app.py`, `vercel.json`,
+Python version) plus `requirements.txt`, `api/` and `src/algorithm_engine/`.
 
-## Functional booking tests
+If `smart-campus-engine.vercel.app` was ever pointed at a build by hand
+(`vercel alias set`), new production builds do not take it over. Point it
+at the new build, and use the same command to go back if something breaks:
 
-The Python FastAPI engine must run on a separate persistent service with a
-single worker because booking state lives in process memory. The existing
-Dockerfile runs it on port 8000. Set `ALGORITHM_ENGINE_URL` in Vercel to that
-service's HTTPS base URL, then redeploy. Localhost on Vercel is not your laptop.
+```bash
+vercel alias set <new-build>.vercel.app smart-campus-engine.vercel.app --scope 01fe24bci062-6092s-projects
+```
 
-`ENGINE_API_SECRET` is forwarded as `X-Engine-Api-Key`, but the current Python
-API does not validate it. This variable alone does not protect the backend.
-The API has no verified user authentication and includes reset/override
-operations. Use a protected test environment and disposable sample data.
-Do not deploy real student or faculty data into this preview.
+After any engine deploy, sign in on the website as HOD, faculty and student
+and check the dashboards load data.
 
-## State limitations
-
-The timetable maker uses module-level arrays. Its comments mention Supabase,
-but it has no working database connection. Vercel instances can each have
-different copies and lose edits on restart. The SQL migrations in the repo
-are not wired into this store. Shared editing needs durable storage before
-this is a dependable multi-user test.
-
-The Python engine also loses booking state on restart; SQLite stores only
-the audit trail. Do not move this unchanged into stateless Python functions.
+## Secrets
 
 Keep `.env.local`, credentials, tokens, and database files out of source
-control. Store hosted engine credentials in Vercel's server-side environment
+control. Store hosted credentials in Vercel's server-side environment
 settings; never use a `NEXT_PUBLIC_` prefix for secrets.
 
 ## Speed checklist (hosting settings)
