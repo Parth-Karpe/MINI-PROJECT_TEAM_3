@@ -10,6 +10,7 @@ import { FairnessPreview } from "./FairnessPreview";
 import { useDashboardClock } from "./DashboardClock";
 import { WeeklyTimetable } from "./WeeklyTimetable";
 import { RoleOverview } from "./RoleOverview";
+import { usePolling } from "@/lib/usePolling";
 import { DAYS, DEMO_USERS, minutes, type PublicationState, type PublishedSession, type Role, type CsvResource } from "@/lib/publishedTimetable";
 
 type Occupancy = Pick<PublishedSession, "day" | "start_time" | "end_time" | "room_id" | "session_type">;
@@ -31,7 +32,8 @@ export function RoleDashboard({ role, section: page, group, title }: { role: Rol
       if (!response.ok) throw new Error(data.error); setState(data); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load dashboard."); }
   }, [role]);
-  useEffect(() => { setState(null); void refresh(); const timer = setInterval(refresh, 10000); return () => clearInterval(timer); }, [refresh]);
+  useEffect(() => { setState(null); }, [role]);
+  usePolling(refresh, 10000);
   useEffect(() => { if (state) { setSemester(state.studentSemester || 5); setSection(state.studentSection); setBatch(state.studentBatch); setFacultyId(state.facultyId); } }, [state?.studentSemester, state?.studentSection, state?.studentBatch, state?.facultyId]); // eslint-disable-line react-hooks/exhaustive-deps
   async function act(payload: Record<string, unknown>, message: string) {
     setBusy(true); setError(""); setNotice("");

@@ -58,3 +58,25 @@ the audit trail. Do not move this unchanged into stateless Python functions.
 Keep `.env.local`, credentials, tokens, and database files out of source
 control. Store hosted engine credentials in Vercel's server-side environment
 settings; never use a `NEXT_PUBLIC_` prefix for secrets.
+
+## Speed checklist (hosting settings)
+
+Every save or refresh goes Browser → Vercel → Python engine → Supabase and
+back, so these settings matter more than the code:
+
+1. **Keep the engine awake.** Free Render/Railway/Koyeb plans sleep after
+   about 15 idle minutes, and waking up takes 30-60 seconds. Use an
+   always-on plan, or set the GitHub repository secret `ENGINE_HEALTH_URL`
+   (e.g. `https://your-engine.onrender.com/health`) so
+   `.github/workflows/keep-engine-awake.yml` pings it every 10 minutes.
+   UptimeRobot or cron-job.org can do the same job.
+2. **Use one region for all three.** Find the Supabase region under Project
+   Settings → General, then pick the nearest Vercel function region
+   (Settings → Functions → Function Region, e.g. `bom1` for Mumbai,
+   `sin1` for Singapore) and host the engine in the same area.
+3. **Use the Supabase pooler.** Set the engine's `CAMPUS_DATABASE_URL` to
+   the pooler connection string (`...pooler.supabase.com:6543`) from
+   Supabase → Connect. The engine keeps a small pool of up to 5 connections
+   per process and checks each one before use.
+4. **Redeploy the engine** after pulling this change so it installs
+   `psycopg[binary,pool]` from `requirements.txt`.

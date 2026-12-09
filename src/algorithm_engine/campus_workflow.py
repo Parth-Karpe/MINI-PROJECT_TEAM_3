@@ -24,6 +24,36 @@ DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 _lock_registry={}
 _registry_guard=Lock()
 
+# Only the newest entries are shown, so older ones are dropped to keep the
+# saved state small; it is read and rewritten on every request.
+AUDIT_LIMIT = 1000
+NOTIFICATION_LIMIT = 2000
+
+# One connection pool per database URL, shared by every request in this
+# process, so requests skip the TLS handshake and login of a new connection.
+_pools = {}
+_pools_guard = Lock()
+
+def _postgres_pool(database_url):
+    with _pools_guard:
+        pool = _pools.get(database_url)
+        if pool is None:
+            from psycopg_pool import ConnectionPool
+            pool = ConnectionPool(
+                database_url,
+                min_size=1,
+                max_size=5,
+                timeout=10,
+                max_idle=300,
+                # The Supabase pooler and sleeping hosts drop idle connections;
+                # check each one before use instead of failing the request.
+                check=ConnectionPool.check_connection,
+                kwargs=dict(connect_timeout=5, prepare_threshold=None),
+                open=True,
+            )
+            _pools[database_url] = pool
+        return pool
+
 def _process_lock(filename):
     with _registry_guard:
         if filename not in _lock_registry:_lock_registry[filename]=RLock()
@@ -69,13 +99,15 @@ class CampusWorkflow:
         result = self.mutate(state, actor, action, payload)
         state['audit'].append(dict(id=token(), actor=actor['id'], action=action, at=now(),
                                    request_id=payload.get('id')))
+        del state['audit'][:-AUDIT_LIMIT]
+        del state['notifications'][:-NOTIFICATION_LIMIT]
         return result or {'ok': True}
 
     def _execute_postgres(self, actor, action, payload):
-        from psycopg import connect
         from psycopg.types.json import Jsonb
 
-        with connect(self.database_url, connect_timeout=5, prepare_threshold=None) as db:
+        # pool.connection() commits on success and rolls back on error, like connect().
+        with _postgres_pool(self.database_url).connection() as db:
             if action == 'view':
                 saved = db.execute('select body from smart_campus_private.workflow_state where id = 1').fetchone()
                 return self.apply_action(saved[0] if saved else self.empty_state(), actor, action, payload)

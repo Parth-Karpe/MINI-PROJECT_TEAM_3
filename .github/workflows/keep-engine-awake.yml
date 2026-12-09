@@ -1,0 +1,29 @@
+# Pings the Python engine so free hosting plans don't put it to sleep.
+# A sleeping engine makes the first request after ~15 idle minutes take
+# 30-60 seconds. Set the repository secret ENGINE_HEALTH_URL to the
+# engine's /health address, e.g. https://your-engine.onrender.com/health.
+# GitHub may run scheduled jobs a few minutes late; that is fine here.
+name: Keep engine awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping engine health endpoint
+        env:
+          ENGINE_HEALTH_URL: ${{ secrets.ENGINE_HEALTH_URL }}
+        run: |
+          if [ -z "$ENGINE_HEALTH_URL" ]; then
+            echo "ENGINE_HEALTH_URL secret is not set; skipping."
+            exit 0
+          fi
+          curl --silent --show-error --fail --max-time 90 --retry 2 --output /dev/null \
+            --write-out "HTTP %{http_code} in %{time_total}s\n" "$ENGINE_HEALTH_URL"

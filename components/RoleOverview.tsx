@@ -5,6 +5,7 @@ import { DAYS, minutes, type PublishedSession, type Role, type Submission } from
 import { WeeklyTimetable, timetableStatus } from "./WeeklyTimetable";
 import { REQUEST_LABELS } from "./FacultyRequests";
 import { DeptStats } from "./stats/DeptStats";
+import { usePolling } from "@/lib/usePolling";
 
 /** The parts of the live /api/workflow view that the overview reads. Everything shown comes from here. */
 type Request = { id: string; kind: string; date: string; status: string; reason: string; decision?: string; validation: string; owner: { id: string; name: string }; consents: Record<string, string> };
@@ -40,7 +41,8 @@ function useOverview(date: string) {
       if (current === generation.current) { setData(body); setError(""); }
     } catch (e) { if (current === generation.current) setError(e instanceof Error ? e.message : "Could not load today's data."); }
   }, [date]);
-  useEffect(() => { void load(); const timer = setInterval(load, 15000); return () => { generation.current++; clearInterval(timer); }; }, [load]);
+  usePolling(load, 15000);
+  useEffect(() => () => { generation.current++; }, [load]);
   return { data: data?.date === date ? data : null, error, reload: load };
 }
 
