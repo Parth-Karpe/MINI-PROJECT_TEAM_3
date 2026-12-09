@@ -22,4 +22,5 @@ export async function middleware(req:NextRequest){
  if(!path.startsWith('/api/')&&!path.startsWith('/dashboards/')&&path!=='/'&&role!=='admin')return NextResponse.redirect(new URL('/dashboards/'+role,req.url));
  return NextResponse.next();
 }
-export const config={matcher:['/((?!api/session|login|_next/static|_next/image|favicon.ico).*)']};
+// Images in public/ (e.g. the login background) must load before sign-in, so they skip the checks.
+export const config={matcher:['/((?!api/session|login|_next/static|_next/image|favicon.ico|.*\\.(?:webp|png|jpe?g|svg)$).*)']};
