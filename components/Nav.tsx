@@ -7,6 +7,7 @@ import type { Identity } from "@/lib/localAuth";
 import { DashboardClock, useDashboardClock } from "./DashboardClock";
 import { CalendarDays, ClipboardList, DoorOpen, Inbox, LayoutDashboard, Search, Upload, type LucideIcon } from "lucide-react";
 import { dashboardPages, hodSections, type DashboardSection } from "@/lib/dashboardPages";
+import { DEPARTMENT_LABEL } from "@/lib/campusConfig";
 
 /** Small icons that make the sidebar quicker to scan. */
 const ICONS: Record<string, LucideIcon> = {
@@ -62,7 +63,7 @@ export function Nav() {
   }
 
   return <nav className="dashboard-nav" aria-label="Main navigation">
-    <div className="dashboard-nav-brand"><h2>Smart Campus</h2><p>CSE (AI)</p></div>
+    <div className="dashboard-nav-brand"><h2>Smart Campus</h2><p>{DEPARTMENT_LABEL}</p></div>
     {user ? <>
       {user.role !== "hod" && <p className="dashboard-nav-account">{user.name}<small>{user.id} · {user.role.toUpperCase()}</small></p>}
       <div className="dashboard-nav-links">{links}</div>

@@ -8,6 +8,7 @@
  * interval scheduling DP, aging) is implemented in Python and must not be
  * re-implemented in TypeScript.
  */
+import { LOCAL_ENGINE_URL } from "./campusConfig";
 
 export interface EngineResponse<T = Record<string, unknown>> {
   status: number;
@@ -32,7 +33,7 @@ export async function forwardToEngine<T = Record<string, unknown>>(
       data: { detail: "The Python engine is not configured for this preview. Set ALGORITHM_ENGINE_URL to its hosted HTTPS address." } as T,
     };
   }
-  const base = (engineUrl || "http://127.0.0.1:8000").replace(/\/+$/, "");
+  const base = (engineUrl || LOCAL_ENGINE_URL).replace(/\/+$/, "");
   const url = new URL(`${base}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`);
   if (options.query) {
     for (const [key, value] of Object.entries(options.query)) {

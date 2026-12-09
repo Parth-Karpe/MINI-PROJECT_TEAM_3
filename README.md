@@ -16,85 +16,60 @@ above was modified to build it.
 
 ---
 
-## Current architecture (after the Next.js migration)
+## Current architecture
 
-The project now runs as a **Next.js 15 (App Router) application** for the
-frontend / backend-gateway layer, with the **Python Algorithm Engine kept
-as a separate microservice**.
+The project runs as a **Next.js 15 (App Router) web app** with role
+dashboards for students, faculty, the HOD and the department admin, and the
+**Python Algorithm Engine as a separate service**.
 
 ```
-                 ┌────────────────────────── Next.js 15 (App Router) ────────────────┐
-                 │                                                                  │
-                 │  app/                                                            │
-                 │  ├─ page.tsx               /             Overview                  │
-                 │  ├─ resources/page.tsx     /resources   Resources                  │
-                 │  ├─ timetable/page.tsx     /timetable  Default timetable         │
-                 │  ├─ schedule/page.tsx      /schedule   Timetable timeline       │
-                 │  ├─ bookings/page.tsx      /bookings   Requests / queues        │
-                 │  ├─ admin/page.tsx         /admin      Override / reset / audit│
-                 │  ├─ layout.tsx, error.tsx, loading.tsx, globals.css                   │
-                 │  ├─ api/…                   Route Handlers (server backend)      │
-                 │  │   ├─ admin/state/route.ts     GET   full engine snapshot   │
-                 │  │   ├─ resources/route.ts       GET/POST register resources│
-                 │  │   ├─ import/rooms/route.ts   POST  bulk resource import    │
-                 │  │   ├─ import/reference/route.tsPOST reference CSV import   │
-                 │  │   ├─ timetable/route.ts       GET/POST timetable ingest   │
-                 │  │   ├─ timetable/analyze/route.tsPOST read-only flaw scan  │
-                 │  │   ├─ timetable/finalize/route.tsPOST commit default TT   │
-                 │  │   ├─ status/[resource_id]/route.ts GET  status           │
-                 │  │   ├─ availability/route.ts    GET  free rooms            │
-                 │  │   ├─ requests/route.ts        POST  ad hoc booking      │
-                 │  │   ├─ admin/resolve/route.ts  POST  batch resolution      │
-                 │  │   ├─ cancel/route.ts          POST  cancel + promote     │
-                 │  │   ├─ waitlist/[resource_id]/route.ts GET waitlist    │
-                 │  │   ├─ recommendations/route.tsGET  slot recommendations  │
-                 │  │   ├─ dashboard/{student,faculty,hod}/[..] GET  dashboards │
-                 │  │   ├─ notifications/[user_id]/route.ts GET  outbox      │
-                 │  │   ├─ audit/route.ts           GET   audit trail         │
-                 │  │   ├─ report/route.ts          GET   utilization report  │
-                 │  │   ├─ reset/route.ts           POST  wipe engine state   │
-                 │  │   └─ health/route.ts          GET   engine health       │
-                 │  ├─ components/             Client Components ("use client")│
-                 │  │   ├─ Nav.tsx              sidebar nav                        │
-                 │  │   ├─ Overview.tsx         stats + getting started         │
-                 │  │   ├─ Resources.tsx        CRUD + CSV import               │
-                 │  │   ├─ Timetable.tsx        upload / analyze / finalize     │
-                 │  │   ├─ Schedule.tsx         Gantt timeline                  │
-                 │  │   ├─ Bookings.tsx         queues / rejections             │
-                 │  │   └─ Admin.tsx            override / reset / audit        │
-                 │  ├─ lib/                    shared modules                   │
-                 │  │   ├─ engine.ts            server-only facade over bridge   │
-                 │  │   ├─ backend.ts           server-side HTTP bridge          │
-                 │  │   ├─ apiClient.ts         client fetch to Route Handlers  │
-                 │  │   ├─ types.ts             TS mirrors of engine contracts   │
-                 │  │   └─ time.ts              campus wall-clock helpers        │
-                 │  └─ app/globals.css         migrated stylesheet             │
-                 │
-                 │   HTTP (JSON)  ──▶  http://127.0.0.1:8000  (FastAPI)
-                 ▼
-     ┌──────────────────────── Python 3.x Algorithm Engine (separate service) ─────────┐
-     │  src/algorithm_engine/   allocation engine (Python)                           │
-     │  api/main.py              FastAPI service (one endpoint per FR)               │
-     │  scripts/                 dataset bootstrap scripts                              │
-     │  data/tt_opt/            sample dataset                                        │
-     │  tests/                   pytest suite                                          │
-     └──────────────────────────────────────────────────────────────────────────────────┘
+ Next.js 15 (App Router)
+ ├─ app/
+ │  ├─ login/                    demo sign-in (student USN, staff ID + password)
+ │  ├─ dashboards/[role]/        Overview for student / faculty / hod / admin
+ │  │  ├─ [section]/             role pages (timetable, free resources, requests…)
+ │  │  └─ stats/                 HOD department stats
+ │  └─ api/                      Route Handlers (server only)
+ │     ├─ session/               sign in / sign out
+ │     ├─ publication/           timetable CSV upload, HOD approval, staff + student mapping
+ │     ├─ workflow/              requests, approvals, announcements, overrides (→ engine)
+ │     └─ decision-preview/      read-only allocation preview (→ engine)
+ ├─ components/                  dashboards, weekly timetable, requests, stats tabs
+ ├─ lib/
+ │  ├─ campusConfig.ts           department name, term dates, default student group
+ │  ├─ workflowBridge.ts         calls the engine's /workflow/action
+ │  ├─ backend.ts                generic HTTP bridge to the engine
+ │  ├─ localAuth.ts, demoFaculty.ts, hostedSession.ts   sign-in and sessions
+ │  └─ publishedTimetable.ts, publicationStore.ts, deptStats.ts, ltp.ts, time.ts …
+ └─ middleware.ts                sign-in and role checks for every page and API
+            │
+            │  HTTP (JSON), shared gateway secret
+            ▼
+ Python Algorithm Engine (FastAPI)
+ ├─ api/campus.py                /workflow/action: the role workflow the web app uses
+ ├─ api/review.py                /review/decision-preview
+ ├─ api/main.py                  the original per-FR algorithm API (see "Running the API")
+ └─ src/algorithm_engine/
+    ├─ campus_workflow.py        published timetable, requests, approvals (SQLite or Postgres)
+    ├─ conflict_detection.py     balanced AVL interval tree + sweep line
+    ├─ allocation.py             weighted-interval scheduling DP
+    ├─ review_decisions.py       batch decisions with aging and fairness
+    ├─ aging.py, optimization.py, models.py
+    └─ engine.py, batch_engine.py, waitlist.py, recommendations.py, dashboards.py,
+       timetable_analyzer.py, timetable_guard.py, dataset_import.py, …   (per-FR API + demos)
 ```
 
-- **Frontend / API gateway**: Next.js 15 (App Router) + React 19 + TypeScript
-  (strict). Server Components by default; Client Components
-  (`components/**`, `"use client"`) where browser APIs, state, effects or
-  event handlers are needed. Route Handlers under `app/api/**` provide the
-  backend surface used by the frontend.
-- **Engine**: the existing **Python FastAPI** service (`api/main.py`,
-  `src/algorithm_engine/`) is preserved **as a separate runtime** and is
-  called by the Next.js server via `lib/backend.ts` (HTTP) → Route
-  Handlers → `lib/engine.ts`.
-- **Database**: the engine's SQLite append-only audit log
-  (`audit_log.db`, configurable via `AUDIT_LOG_DB_PATH`). Preserved as-is;
-  no data or schema migration was performed.
-- **Styling**: dashboard CSS carried over from the legacy `ui/index.html`
-  into `app/globals.css` (same class names / design).
+- **Frontend / API gateway**: Next.js 15 + React 19 + TypeScript (strict).
+  Every page and API call goes through `middleware.ts`, which checks the
+  signed session and the user's role.
+- **Engine**: the Python FastAPI service is a separate runtime. The web app
+  talks to it only through `lib/workflowBridge.ts` and `lib/backend.ts`.
+- **Storage**: the workflow state lives in SQLite locally
+  (`data/local-publication/campus_workflow.db`) or in Supabase Postgres when
+  `CAMPUS_DATABASE_URL` is set (see `DEPLOYMENT.md`).
+- **Settings**: department label, term dates and default student group are in
+  `lib/campusConfig.ts` (the engine's copy of the term dates is in
+  `campus_workflow.py`).
 
 ### Why the engine stays a separate Python service
 
@@ -206,9 +181,9 @@ pip install -e ".[api]"
 python -m uvicorn api.main:app --reload --port 8000
 ```
 
-Open `http://localhost:8000/docs` for interactive Swagger UI, or
-`http://localhost:8000/` for the basic live dashboard (see "Basic
-dashboard" below). Typical call sequence:
+These are the original per-requirement algorithm endpoints in `api/main.py`;
+the web app does not call them (it uses `/workflow/action`). Open
+`http://localhost:8000/docs` for interactive Swagger UI. Typical call sequence:
 
 1. `POST /resources` — register rooms/labs/classrooms, with `location`,
    `department`, and optionally `threshold_hours` per resource
@@ -225,9 +200,15 @@ dashboard" below). Typical call sequence:
 Send an `Idempotency-Key` header on `POST /requests` to make retries safe;
 rate limiting (10 req/min/user) applies automatically.
 
-The same operations are exposed by the Next.js **Route Handlers** under
-`app/api/**` (e.g. `POST /api/requests`, `GET /api/admin/state`) which
-forward to the Python engine — that is what the migrated frontend calls.
+To see the same algorithms without a server, run the demo scripts:
+
+```bash
+pip install -e .
+python demo.py                    # original single-pass engine
+python demo_advanced.py           # batching + aging + cancel/promote + audit
+python demo_smart_campus.py       # FR-01..FR-13 end to end
+python demo_timetable_default.py  # default timetable: analyze -> finalize -> guard -> override
+```
 
 ## Default timetable: analyze → finalize → guard
 
@@ -245,9 +226,8 @@ priority/aging pipeline described above, completely unmodified.
 **The workflow, end to end:**
 
 1. **Register the resource inventory.** Either one at a time
-   (`POST /resources`, or the sidebar form in the dashboard), or in bulk
-   from a `rooms.csv`-shaped file (`POST /import/rooms`, or the "Import
-   resource list" panel). Each resource gets an `exclusive_use` flag:
+   (`POST /resources`), or in bulk
+   from a `rooms.csv`-shaped file (`POST /import/rooms`). Each resource gets an `exclusive_use` flag:
    - `true` (the default — a classroom, a lab bench): once the
      timetable locks a window on it, the whole resource is off-limits
      for that window, no matter how much numeric capacity looks spare.
@@ -257,9 +237,8 @@ priority/aging pipeline described above, completely unmodified.
      booking is just another entry in the same capacity accounting
      everything else already uses — ordinary sharing rules apply.
 
-2. **Analyze a candidate timetable** — `POST /timetable/analyze` (or the
-   "Default timetable" panel, or `scripts/load_tt_opt_dataset.py` with
-   no `--finalize`) with `timetable.csv`-shaped content. This is
+2. **Analyze a candidate timetable** — `POST /timetable/analyze` (or
+   `scripts/load_tt_opt_dataset.py` with no `--finalize`) with `timetable.csv`-shaped content. This is
    **read-only**: it never commits anything, so run it as many times as
    you like while iterating. It checks six things and, for each one it
    finds, offers a concrete suggestion (searched against every other
@@ -350,60 +329,24 @@ Role checks (`actor_role == "hod"`) here are **self-reported by the
 caller**, exactly like the rest of this project's "No auth" gap below —
 wire this to real authentication before anyone relies on it.
 
-## Basic dashboard (migrated from the legacy `ui/index.html`)
+## Web app (role dashboards)
 
-The dashboard that used to live in `ui/index.html` (single-file vanilla
-JS, hash-routed SPA) has been **migrated into the Next.js App Router**:
+Sign in at `/login`. Students enter a USN; faculty, HOD and admin pick their
+account and use the demo password.
 
-- `/` — Overview
-- `/resources` — Resources
-- `/timetable` — Default timetable
-- `/schedule` — Schedule (Gantt timeline)
-- `/bookings` — Bookings
-- `/admin` — Admin
+- **Admin** — upload the timetable CSV as a draft, import rooms, workstations,
+  staff and L:T:P rules, and set which class group student USNs belong to.
+- **HOD** — Overview with department stats, **Scheduling** (review and publish
+  the draft, approvals and waiting queue, timetable, announcements, reports)
+  and **Resources** (free resources, schedule overrides).
+- **Faculty** — personal timetable, free-resource search, requests
+  (reschedule, swap, extra class, booking, absence) and consent to other
+  faculty's proposals.
+- **Student** — class timetable, free classrooms and workstations, and
+  their own requests and notices.
 
-Server Components render the pages and fetch initial data server-side;
-the interactive parts (polling, forms, file picking, drag & drop, the
-Gantt timeline) are Client Components under `components/`, calling the
-Next.js Route Handlers under `app/api/`.
-
-It renders:
-
-- **Timeline** — one row per resource, ad hoc confirmed bookings in
-  green, **default-timetable-locked occurrences in teal**, pending
-  (batched, not yet resolved) in amber, with overlapping bookings on a
-  capacity>1 resource automatically laid out into separate lanes (a
-  small greedy interval-lane-assignment, same family of algorithm as the
-  engine itself). Click the ✕ on an ad hoc block to cancel it and watch
-  the waitlist promotion happen live (timetable-locked blocks don't get
-  a cancel button — free one via manual override instead, see below).
-  Once a timetable spans many weeks the raw allocation count gets large
-  (a semester can be thousands of occurrences), so the timeline only
-  ever asks the server for what's inside the visible "View from/to"
-  window (`GET /admin/state?window_start=...&window_end=...`) rather
-  than everything at once.
-- **Default timetable panel** — paste `timetable.csv`-shaped content,
-  **Analyze** to see every flaw + suggestion (nothing committed), then
-  **Finalize** (pick the starting Monday, how many weeks it recurs, and
-  your HOD id) to commit it. Shows the currently finalized horizon.
-- **Manual override panel** (sidebar, HOD-only by convention — see the
-  auth caveat below) — force a booking through for one occurrence,
-  clearing whatever's in the way, with a required reason that's
-  audit-logged.
-- **Waitlist / rejected panel** — everyone currently waitlisted, sorted
-  by priority (including ad hoc requests turned away by the timetable
-  guard, in case that slot later frees up).
-- **Audit trail feed** — the live event log (`pending` → `confirmed` /
-  `rejected` → `cancelled` → `promoted`, plus `manual_override` and
-  `timetable_finalized`), newest first.
-- **Forms in the sidebar to register resources** (one at a time, or in
-  bulk from a `rooms.csv`) and submit requests without touching curl or
-  Swagger.
-
-This is intentionally basic — a way to *see* the allocator's decisions,
-not a production frontend. `POST /resources` now adds to the existing
-resource set instead of replacing it, specifically so this dashboard can
-register resources one at a time without wiping state.
+Dashboards refresh every 10–15 seconds while the tab is visible and straight
+away when you come back to the tab.
 
 ## Containerize it
 
@@ -424,15 +367,15 @@ docker run -p 8000:8000 algorithm-engine
 
 ## Known gaps (say so if this is being graded)
 
-- **No automated tests in the Python engine.** Everything above was
-  verified by hand (demo scripts + curl), not by a test suite. The
-  Next.js layer added focused unit tests for the migrated bridge and
-  time helpers (`npm run test`).
+- **Tests**: `pytest` covers the engine and the workflow; `npm run test`
+  covers the web app's parsing, stats, sign-in and access rules.
 - **State doesn't survive a restart.** The audit log (SQLite) persists;
   the engine's actual booking state (`pending`/`accepted`/`rejected`) is
   in-memory only. After a crash the audit log would describe bookings the
   engine no longer knows about.
-- **No auth.** `/cancel`, `/reset`, and `/timetable` are open to anyone
+- **No auth on the per-FR engine API.** The web app and `/workflow/action`
+  are protected (signed sessions + a gateway secret), but `api/main.py`'s
+  original endpoints such as `/cancel`, `/reset`, and `/timetable` are open to anyone
   who can reach the port. `actor_role`/`actor_id` on
   `/timetable/finalize` and `/admin/manual-override` are **self-reported
   by the caller** — the endpoint checks the string equals `"hod"`, it
@@ -459,12 +402,12 @@ docker run -p 8000:8000 algorithm-engine
   `lib/`, `app/globals.css`), Route Handlers under `app/api/**`, Server vs
   Client component split, vitest unit tests, `npm run typecheck` /
   `npm run test` scripts.
-- **Removed**: the old hand-rolled frontend wiring (vanilla-JS fetch loop +
-  hash router in `ui/index.html`) in favour of typed client components +
-  typed API client.
+- **Removed**: the old single-file dashboard (`ui/index.html`), and later the
+  first Next.js admin pages (`/admin`, `/bookings`, `/schedule`), the unused
+  Timetable Maker studio, and the API routes only they used. The role
+  dashboards replaced them.
 - **Preserved**: every algorithm, every API contract, every validation
-  rule, every response shape, the SQLite audit-log schema/records, and the
-  dashboard design.
+  rule, every response shape, and the SQLite audit-log schema/records.
 - **Not migrated**: the Python engine itself, the FastAPI service, the
   SQLite persistence, the demo scripts, the sample dataset.
 
@@ -506,163 +449,3 @@ See `.env.example` (copy to `.env.local`):
 - `PORT` — Next.js port (default `3000`)
 
 Secrets stay server-side; the client never sees them.
-
----
-
-## Pre-migration documentation (kept for reference)
-
-The sections below describe the project **before** the Next.js migration;
-the sections above describe the **current** system.
-
-### Directory structure (pre-migration)
-
-```
-algorithm-engine/
-├── src/
-│   └── algorithm_engine/
-│       ├── __init__.py            # re-exports everything, with the FR map inline
-│       ├── models.py              # Request, Resource, Allocation, Rejection
-│       ├── constraint_validation.py   # Stage 1
-│       ├── conflict_detection.py      # Stage 2 (balanced AVL interval tree + weighted sweep-line + tombstone release)
-│       ├── allocation.py              # Stage 3 (weighted-interval DP for exclusive rooms; greedy order for the single-pass engine)
-│       ├── optimization.py            # Stage 4 (utilization + fairness, group_size-weighted)
-│       ├── engine.py               # AlgorithmEngine -- original single-pass orchestrator
-│       ├── aging.py                # priority aging (OS/MLFQ-style starvation prevention)
-│       ├── waitlist.py             # ranked view over the rejected pool
-│       ├── audit_log.py            # SQLite-backed append-only audit trail (DB)
-│       ├── notifications.py        # per-user FIFO notification outbox
-│       ├── batch_engine.py         # BatchAlgorithmEngine -- stateful, threshold-aware orchestrator
-│       ├── roles.py                # FR-12: role -> priority
-│       ├── timetable.py            # FR-01: timetable ingestion
-│       ├── availability.py         # FR-02/03/04/05: status + free-room search
-│       ├── recommendations.py      # FR-10/11: slot recommendations
-│       ├── dashboards.py           # FR-07/08/09/13: role views
-│       ├── dataset_import.py       # parses a college's rooms/sections/faculty/courses/timetable
-│       │                           # CSVs (the "tt_opt" export format) into Resource + TimetableRow
-│       ├── timetable_analyzer.py   # read-only flaw-finding (6 categories) + suggestions, pre-finalize
-│       └── timetable_guard.py      # default-timetable-first booking order + HOD manual override
-├── data/
-│   └── tt_opt/                     # a real sample dataset: rooms/sections/faculty/courses/timetable.csv
-│                                    # + known_issues.md (the ground truth the analyzer is validated against)
-├── scripts/
-│   └── load_tt_opt_dataset.py      # CLI: import -> analyze -> (review) -> finalize, against a running server
-├── api/
-│   └── main.py                     # FastAPI service -- one endpoint per FR, see table above
-├── demo.py                         # AlgorithmEngine demo (single-pass, no server needed)
-├── demo_advanced.py                # BatchAlgorithmEngine demo (batching/aging/cancel/audit)
-├── demo_smart_campus.py            # FR-01..FR-13 walkthrough, grounded in the S0-S1 scenario
-├── demo_timetable_default.py       # default timetable: analyze -> finalize -> guard -> override
-├── pyproject.toml                  # makes the package pip-installable
-├── requirements.txt                # API-layer deps (fastapi, uvicorn, pydantic)
-├── Dockerfile
-├── .dockerignore / .gitignore
-└── README.md
-```
-
-### Run the pre-migration stack
-
-```bash
-pip install -e .
-python demo.py                  # original single-pass engine
-python demo_advanced.py         # batching + aging + cancel/promote + audit
-python demo_smart_campus.py     # FR-01..FR-13 end to end
-python demo_timetable_default.py  # default timetable: analyze -> finalize -> guard -> override
-```
-
-### Run the pre-migration API
-
-```bash
-pip install -e ".[api]"
-python -m uvicorn api.main:app --reload --port 8000
-```
-
-Open `http://localhost:8000/docs` for interactive Swagger UI, or
-`http://localhost:8000/` for a basic live dashboard (see below). Typical
-call sequence:
-
-1. `POST /resources` — register rooms/labs/classrooms, with `location`,
-   `department`, and optionally `threshold_hours` per resource
-2. `POST /timetable` — ingest fixed classes (FR-01) before ad hoc requests arrive
-3. `GET /availability` / `GET /status/{resource_id}` — search for a free
-   room (FR-02..FR-05)
-4. `POST /requests` — submit a booking; omit `priority` to auto-derive it
-   from `role` (FR-12), set `group_size` for a group booking (FR-06)
-5. `POST /admin/resolve` — scheduler tick, resolves due threshold batches
-6. `GET /recommendations` — FR-10/11 slot suggestions
-7. `GET /dashboard/student|faculty/{id}` / `GET /dashboard/hod/{dept}` — FR-07/08/09/13
-8. `POST /cancel`, `GET /waitlist/{resource_id}`, `GET /notifications/{user_id}`, `GET /audit` — lifecycle + observability
-
-Send an `Idempotency-Key` header on `POST /requests` to make retries safe;
-rate limiting (10 req/min/user) applies automatically.
-
-### Basic dashboard (pre-migration)
-
-Served automatically at `http://localhost:8000/` once the API is
-running — nothing extra to install or run. It's a single self-contained
-HTML file (no build step, no external requests) that polls
-`GET /admin/state` and `GET /audit` every few seconds and renders:
-
-- **Timeline** — one row per resource, ad hoc confirmed bookings in
-  green, **default-timetable-locked occurrences in teal**, pending
-  (batched, not yet resolved) in amber, with overlapping bookings on a
-  capacity>1 resource automatically laid out into separate lanes (a
-  small greedy interval-lane-assignment, same family of algorithm as the
-  engine itself). Click the ✕ on an ad hoc block to cancel it and watch
-  the waitlist promotion happen live (timetable-locked blocks don't get
-  a cancel button — free one via manual override instead, see below).
-  Once a timetable spans many weeks the raw allocation count gets large
-  (a semester can be thousands of occurrences), so the timeline only
-  ever asks the server for what's inside the visible "View from/to"
-  window (`GET /admin/state?window_start=...&window_end=...`) rather
-  than everything at once.
-- **Default timetable panel** — paste `timetable.csv`-shaped content,
-  **Analyze** to see every flaw + suggestion (nothing committed), then
-  **Finalize** (pick the starting Monday, how many weeks it recurs, and
-  your HOD id) to commit it. Shows the currently finalized horizon.
-- **Manual override panel** (sidebar, HOD-only by convention — see the
-  auth caveat below) — force a booking through for one occurrence,
-  clearing whatever's in the way, with a required reason that's
-  audit-logged.
-- **Waitlist / rejected panel** — everyone currently waitlisted, sorted
-  by priority (including ad hoc requests turned away by the timetable
-  guard, in case that slot later frees up).
-- **Audit trail feed** — the live event log (`pending` → `confirmed` /
-  `rejected` → `cancelled` → `promoted`, plus `manual_override` and
-  `timetable_finalized`), newest first.
-- **Forms in the sidebar to register resources** (one at a time, or in
-  bulk from a `rooms.csv`) and submit requests without touching curl or
-  Swagger.
-
-This is intentionally basic — a way to *see* the allocator's decisions,
-not a production frontend. `POST /resources` now adds to the existing
-resource set instead of replacing it, specifically so this dashboard can
-register resources one at a time without wiping state.
-
-### Known gaps (pre-migration)
-
-- **No automated tests.** Everything above was verified by hand (demo
-  scripts + curl), not by a test suite.
-- **State doesn't survive a restart.** The audit log (SQLite) persists;
-  the engine's actual booking state (`pending`/`accepted`/`rejected`) is
-  in-memory only. After a crash the audit log would describe bookings the
-  engine no longer knows about.
-- **No auth.** `/cancel`, `/reset`, and `/timetable` are open to anyone
-  who can reach the port. `actor_role`/`actor_id` on
-  `/timetable/finalize` and `/admin/manual-override` are **self-reported
-  by the caller** — the endpoint checks the string equals `"hod"`, it
-  doesn't verify who's actually asking. Fine for a demo/single-department
-  tool behind a trusted network; wire it to real authentication (a
-  session/JWT `role` claim instead of a request-body field) before
-  exposing this beyond that.
-- **The default timetable is materialized for a bounded horizon**
-  (`weeks`, default 16), not truly "forever" — because the underlying
-  engine works in absolute calendar time, not a repeating pattern (see
-  `timetable_guard.py`'s module docstring for why). Re-run
-  `/timetable/finalize` with a later `week_start` before the horizon
-  runs out to keep the guard enforcing the next term. A finalize call
-  with an unresolved hard conflict rejects that row in *every* week of
-  the horizon it's called with, not just once — expect `rejected` counts
-  in multiples of `weeks` for a genuinely broken row.
-- **Single global schedule per process** — no multi-tenancy (`schedule_id`).
-- **NFRs are intentionally absent**, matching the S0–S1 doc's own §6
-  ("not yet finalized") — none were invented here.

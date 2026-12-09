@@ -37,6 +37,8 @@ The score formula is untouched (audit finding 4 was deliberately not applied).
 - `/admin/state` marked timetable bookings with a quadratic scan; now a set lookup.
 
 ## UI (ui/index.html, rebuilt)
+> Historical: this UI and the Next.js pages that followed it (`/admin`, `/bookings`, `/schedule`) have since been removed; the role dashboards under `/dashboards/*` replaced them.
+
 - Six pages instead of one: Overview, Resources, Timetable, Schedule, Bookings, Admin.
 - CSV import from the device (file picker or drag-and-drop) for resources, timetable and sections/faculty/courses, with column checks and downloadable templates.
 - Schedule timeline: fixed hourly axis (08:00-17:00, widens only if needed), equal-width hours, time shown inside every block,

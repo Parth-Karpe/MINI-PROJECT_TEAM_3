@@ -58,8 +58,8 @@ describe("Static timetable publication", () => {
   it("parses quoted names and matches semicolon-separated faculty IDs", async () => {
     const quoted = csv.replace("Amit K", '"Amit K, Faculty"').replace(",AK,", ",AK;SV,");
     expect(parsePublicationCsv(quoted)[0].faculty_name).toBe("Amit K, Faculty");
-    await post({ role: "admin", action: "mapping", section: "B", batch: "B1", facultyId: "SV" });
-    expect(memory.state!.studentSection).toBe("B"); expect(memory.state!.facultyId).toBe("SV");
+    await post({ role: "admin", action: "mapping", section: "B", batch: "B1" });
+    expect(memory.state!.studentSection).toBe("B"); expect(memory.state!.studentBatch).toBe("B1");
   });
 });
 

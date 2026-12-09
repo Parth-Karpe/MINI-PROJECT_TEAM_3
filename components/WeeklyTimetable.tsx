@@ -2,6 +2,7 @@
 
 import { DAYS, minutes, validatePublication, type PublishedSession } from "@/lib/publishedTimetable";
 import { DAY, dayMs, ms, ymd } from "@/lib/time";
+import { DEPARTMENT_LABEL } from "@/lib/campusConfig";
 
 const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const label = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
@@ -53,7 +54,7 @@ export function WeeklyTimetable({ rows, visibleDay, clock, occurrenceDate, compa
         ...sessions.flatMap(row => [minutes(row.start_time), minutes(row.end_time)]),
       ])].sort((a, b) => a - b);
       return <div className="weekly-sheet" key={group}>
-        <h3>CSE (AI) · Semester {semester} · Division {section}</h3>
+        <h3>{DEPARTMENT_LABEL} · Semester {semester} · Division {section}</h3>
         <div className="rd-table-wrap" tabIndex={0} aria-label="Scroll timetable">
           <table className={`weekly-grid${compact ? " weekly-compact" : ""}${compact || expandable ? " weekly-expandable" : ""}`}>
             <thead><tr><th scope="col">Day / Time</th>{bounds.slice(0, -1).map((bound, i) =>

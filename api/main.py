@@ -33,7 +33,7 @@ Endpoint -> requirement map:
     GET  /audit                    audit trail
     GET  /report                   utilization + fairness
     GET  /admin/state              full state dump (dashboard's data source)
-    GET  /                         basic live dashboard (ui/index.html)
+    GET  /                         redirects to the web app (SMART_CAMPUS_WEB_URL)
 
 Web-tech concepts also demonstrated: idempotency keys (Idempotency-Key
 header on POST /requests) and a sliding-window rate limiter per user.

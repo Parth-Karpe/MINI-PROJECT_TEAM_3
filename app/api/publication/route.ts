@@ -5,6 +5,7 @@ import { readPublication, savePublication } from "@/lib/publicationStore";
 import { parseStaffCsv, mergeStaff } from "@/lib/staffRegistry";
 import {identityFromCookie,provisionStaff,mapStudents} from '@/lib/localAuth';
 import {workflowCall} from '@/lib/workflowBridge';
+import { DEFAULT_STUDENT_GROUP, DEFAULT_TERM } from "@/lib/campusConfig";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 // Local demo role selection, not production authentication.
@@ -73,15 +74,14 @@ export async function POST(req: Request) {
       await workflowCall(actor,'upload_draft',{draft:state.draft});
     } else if (body.action === "mapping" && body.role === "admin") {
       if (!/^[AB]$/.test(body.section) || ![`${body.section}1`, `${body.section}2`].includes(body.batch)) throw new Error("Choose section A/B and its matching batch 1/2.");
-      if (!/^[A-Za-z0-9_-]{1,40}$/.test(body.facultyId)) throw new Error("Enter the faculty ID used in the CSV.");
-      if (![1,3,5,7].includes(Number(body.semester || 5))) throw new Error("Choose semester 1, 3, 5 or 7.");
-      state.studentSemester = Number(body.semester || 5); state.studentSection = body.section; state.studentBatch = body.batch; state.facultyId = body.facultyId.toUpperCase();
+      if (![1,3,5,7].includes(Number(body.semester || DEFAULT_STUDENT_GROUP.semester))) throw new Error("Choose semester 1, 3, 5 or 7.");
+      state.studentSemester = Number(body.semester || DEFAULT_STUDENT_GROUP.semester); state.studentSection = body.section; state.studentBatch = body.batch;
       mapStudents(state.studentSemester,state.studentSection,state.studentBatch);
     } else if (body.action === "approve" && body.role === "hod") {
       state.draft=(await workflowCall(actor,'view')).draft||null;
       if (!state.draft || state.draft.id !== body.draftId) return NextResponse.json({ error: "The draft changed. Refresh and review it again." }, { status: 409 });
       const findings = validatePublication(state.draft.rows); if (findings.length) throw new Error("Resolve timetable conflicts before approval.");
-      await workflowCall(actor,'publish',{publication:{...state.draft,approvedAt:new Date().toISOString()},term_start:body.termStart||'2026-09-07',term_end:body.termEnd||'2026-12-29'});
+      await workflowCall(actor,'publish',{publication:{...state.draft,approvedAt:new Date().toISOString()},term_start:body.termStart||DEFAULT_TERM.start,term_end:body.termEnd||DEFAULT_TERM.end});
       state.approved = { ...state.draft, findings, approvedAt: new Date().toISOString() }; state.draft = null;
     } else return NextResponse.json({ error: "This action is unavailable for this demo role." }, { status: 403 });
     savePublication(state); return NextResponse.json({ ok: true });

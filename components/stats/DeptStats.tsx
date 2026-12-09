@@ -11,6 +11,7 @@ import { RoomsTab } from "./RoomsTab";
 import { Ring, Tabs, TipLayer, tip, type Tone } from "./ui";
 import { HodSectionTabs } from "../HodSectionTabs";
 import "./stats.css";
+import { DEPARTMENT_LABEL } from "@/lib/campusConfig";
 
 interface Loaded { rows: PublishedSession[]; resources: CsvResource[]; approvedAt?: string }
 
@@ -107,7 +108,7 @@ export function DeptStats({ embedded = false, children, roomsNow }: { embedded?:
         <div>
           <Link href="/dashboards/hod" className="ds-back"><ArrowLeft size={14} />HOD dashboard</Link>
           <h1 className="ds-title">Department stats</h1>
-          <p className="ds-lede">CSE (AI) · published timetable, Mon to Sat, 08:00–17:00{data?.approvedAt ? ` · approved ${new Date(data.approvedAt).toLocaleDateString()}` : ""}</p>
+          <p className="ds-lede">{DEPARTMENT_LABEL} · published timetable, Mon to Sat, 08:00–17:00{data?.approvedAt ? ` · approved ${new Date(data.approvedAt).toLocaleDateString()}` : ""}</p>
         </div>
         {controls}
       </header>}

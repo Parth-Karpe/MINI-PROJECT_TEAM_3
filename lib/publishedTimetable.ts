@@ -1,7 +1,9 @@
+import { ALLOWED_BRANCHES, DEFAULT_STUDENT_GROUP, DEPARTMENT_LABEL } from "./campusConfig";
 export const CLASS_GROUPS = ["A", "A1", "A2", "B", "B1", "B2"];
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export const DEMO_USERS = { admin: { name: "Department Admin", id: "ADMIN-DEMO" }, hod: { name: "Dr. Narayan D G", id: "HOD-DEMO" }, faculty: { name: "Amit K", id: "AK" }, student: { name: "Parth Karpe", id: "01FE24BCI062" } };
-export type Role = keyof typeof DEMO_USERS;
+export const ROLES = ["admin", "hod", "faculty", "student"] as const;
+export type Role = (typeof ROLES)[number];
+export const isRole = (value: string): value is Role => (ROLES as readonly string[]).includes(value);
 export interface PublishedSession {
   entry_id: string; day: string; start_time: string; end_time: string;
   branch: string; semester: string; section: string; batch: string;
@@ -10,8 +12,8 @@ export interface PublishedSession {
   _one_off_date?: string; room_name?: string; room_type?: string; room_capacity?: number; building?: string;
 }
 export interface Submission { id: string; filename: string; uploadedAt: string; rows: PublishedSession[]; findings: string[]; approvedAt?: string; }
-export interface PublicationState { draft: Submission | null; approved: Submission | null; studentSemester?: number; studentSection: string; studentBatch: string; facultyId: string; staff?: import("./staffRegistry").StaffRecord[]; }
-export const EMPTY_PUBLICATION: PublicationState = { draft: null, approved: null, studentSemester: 5, studentSection: "A", studentBatch: "A1", facultyId: "AK" };
+export interface PublicationState { draft: Submission | null; approved: Submission | null; studentSemester?: number; studentSection: string; studentBatch: string; staff?: import("./staffRegistry").StaffRecord[]; }
+export const EMPTY_PUBLICATION: PublicationState = { draft: null, approved: null, studentSemester: DEFAULT_STUDENT_GROUP.semester, studentSection: DEFAULT_STUDENT_GROUP.section, studentBatch: DEFAULT_STUDENT_GROUP.batch };
 export function minutes(value: string): number { const [h, m] = value.split(":").map(Number); return h * 60 + m; }
 export function facultyIds(row: PublishedSession): string[] { return row.faculty_id.split(/[;,|]/).map(s => s.trim().toUpperCase()).filter(Boolean); }
 export function cells(text: string): string[][] {
@@ -39,7 +41,7 @@ export function parsePublicationCsv(text: string): PublishedSession[] {
     for (const key of required) if (!r[key] && key !== "course_code" && key !== "session_type") throw new Error(`Row ${index + 2}: ${key} is required.`);
     if (ids.has(r.entry_id)) throw new Error(`Duplicate entry_id: ${r.entry_id}`); ids.add(r.entry_id);
     const branch = r.branch.toUpperCase().replace(/[^A-Z]/g, "");
-    if (!["CSEAI", "CSAI", "CSE"].includes(branch) || !["1", "3", "5", "7"].includes(r.semester)) throw new Error(`Row ${index + 2}: only semesters 1, 3, 5 and 7 CSE (AI) are supported. Use branch CSE-AI; legacy CSE is accepted for demo files.`);
+    if (!ALLOWED_BRANCHES.includes(branch) || !["1", "3", "5", "7"].includes(r.semester)) throw new Error(`Row ${index + 2}: only semesters 1, 3, 5 and 7 ${DEPARTMENT_LABEL} are supported. Use branch CSE-AI; legacy CSE is accepted for demo files.`);
     r.section = r.section.toUpperCase();
     if (!CLASS_GROUPS.includes(r.section)) throw new Error(`Row ${index + 2}: use A, A1, A2, B, B1 or B2.`);
     if (r.section.length === 2) {

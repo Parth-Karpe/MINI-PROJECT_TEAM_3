@@ -9,7 +9,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy source and install the package itself (editable is fine in-container)
 COPY src ./src
 COPY api ./api
-COPY ui ./ui
 RUN pip install --no-cache-dir -e .
 
 EXPOSE 8000

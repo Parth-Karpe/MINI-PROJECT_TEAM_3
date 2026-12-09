@@ -24,6 +24,11 @@ DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
 _lock_registry={}
 _registry_guard=Lock()
 
+# Term used when the HOD publishes without choosing dates. The web app keeps
+# the same values in lib/campusConfig.ts (DEFAULT_TERM).
+DEFAULT_TERM_START = '2026-09-07'
+DEFAULT_TERM_END = '2026-12-29'
+
 # Only the newest entries are shown, so older ones are dropped to keep the
 # saved state small; it is read and rewritten on every request.
 AUDIT_LIMIT = 1000
@@ -371,7 +376,7 @@ class CampusWorkflow:
             if rows!=s['draft']['rows']:raise ValueError('Publication rows differ from the reviewed draft')
             if any(r['status']=='approved' for r in s['requests']): raise ValueError('Active dynamic allocations exist. Finish this term before replacing the base timetable.')
             # Validate every weekly row using the same conflict index used at commit.
-            publication=copy.deepcopy(publication);publication.update(term_start=p.get('term_start','2026-09-07'),term_end=p.get('term_end','2026-12-29'))
+            publication=copy.deepcopy(publication);publication.update(term_start=p.get('term_start',DEFAULT_TERM_START),term_end=p.get('term_end',DEFAULT_TERM_END))
             date.fromisoformat(publication['term_start']);date.fromisoformat(publication['term_end'])
             if publication['term_end']<publication['term_start']: raise ValueError('Invalid term dates')
             resources={}
@@ -623,12 +628,12 @@ class CampusWorkflow:
             if role == 'student':
                 availability = resource_windows
             elif p.get('matrix') != '1':
-                for meta in visible_resources:
-                    rid=meta['id']
-                    test=dict(entry_id='SEARCH',start_time=start,end_time=end,day=DAYS[date.fromisoformat(day).weekday()],room_id=rid,faculty_id='',faculty_name='',semester=str(actor.get('semester',5)),section=actor.get('section','A'),batch=actor.get('batch',''),expected_students=0,session_type='project')
-                    try:self.validate_targets(s,[],[dict(date=day,row=test)])
-                    except ValueError:continue
-                    availability.append(meta)
+                # Staff search: a resource is available when nothing is booked in it (or in its
+                # parent lab / child workstations) for the whole window. No class group is
+                # attached, so one section's timetable does not hide empty rooms.
+                windows = self.resource_free_slots(s, actor, start, end, visible_resources, rows)
+                availability = [{k: v for k, v in w.items() if k != 'free_slots'} for w in windows
+                                if w['free_slots'] == [dict(start=start, end=end)]]
         weekly=copy.deepcopy((s['publication'] or {}).get('rows',[]))
         catalog=weekly
         if role=='faculty':

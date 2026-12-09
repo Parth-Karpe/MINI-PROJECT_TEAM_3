@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual, createHmac } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { DEFAULT_STUDENT_GROUP } from "./campusConfig";
 import { KNOWN_STUDENTS, STAFF_ACCOUNTS, STAFF_PASSWORD, isUsn, normalizeUsn, type StaffRole } from "./demoFaculty";
 export type Identity={id:string;name:string;role:"admin"|"hod"|"faculty"|"student";facultyId?:string;semester?:number;section?:string;batch?:string};
 type Account=Identity&{salt?:string;hash?:string};
@@ -8,7 +9,7 @@ type StudentDefaults={semester:number;section:string;batch:string};
 type Config={secret:string;accounts:Account[];studentDefaults?:StudentDefaults};
 const directory=path.join(process.cwd(),'data','local-publication');
 const file=path.join(directory,'review-auth.json');
-const DEFAULT_STUDENT:StudentDefaults={semester:5,section:'A',batch:'A1'};
+const DEFAULT_STUDENT:StudentDefaults=DEFAULT_STUDENT_GROUP;
 
 /** Holds the session-signing secret (and any staff added later). Passwords are not stored here any more. */
 export function authConfig():Config {

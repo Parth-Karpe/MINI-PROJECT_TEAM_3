@@ -1,4 +1,6 @@
 import copy
+import gc
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 import pytest
 from pathlib import Path
@@ -20,7 +22,9 @@ def tmp_path():
     # Windows restricted runtime cannot create pytest's private 0700 temp dirs.
     path=Path.cwd()/'data'/'local-publication'/('test-'+uuid4().hex)
     path.mkdir(parents=True)
-    return path
+    yield path
+    gc.collect()  # close any SQLite handles still open so Windows can delete the file
+    shutil.rmtree(path,ignore_errors=True)
 @pytest.fixture
 def engine(tmp_path):
     service=CampusWorkflow(str(tmp_path/'state.db'),clock=lambda:datetime.fromisoformat('2026-11-06T09:00:00+05:30'))
@@ -252,3 +256,13 @@ def test_staff_matrix_reports_partial_windows_without_student_class_filter(engin
     student=engine.execute(STUDENT,'view',arguments)
     assert 'LAB6' not in {r['id'] for r in student['resource_windows']}
     assert not engine.execute(AK,'view',{**arguments,'date':'2026-11-15'})['availability_date_open']
+
+def test_staff_room_search_is_not_limited_by_one_class_group(engine):
+    # Semester 5 Section A has a class in R1 at Mon 09:00. R2 and LAB6 are empty then, so
+    # faculty searching for a free room must see them (they used to be hidden because the
+    # search checked Section A's timetable instead of the room's).
+    found={r['id'] for r in engine.execute(SV,'view',dict(date='2026-11-09',start='09:00',end='10:00'))['available']}
+    assert 'R1' not in found
+    assert {'R2','LAB6'} <= found
+    # A room busy for only part of the window is not offered.
+    assert 'R1' not in {r['id'] for r in engine.execute(SV,'view',dict(date='2026-11-09',start='09:30',end='10:30'))['available']}
