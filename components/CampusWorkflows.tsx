@@ -6,6 +6,7 @@ import { FacultyRequests, REQUEST_LABELS, type Resource } from "./FacultyRequest
 import { ResourceAvailability, type Availability } from "./ResourceAvailability";
 import { facultyIds, type PublishedSession, type Role } from '@/lib/publishedTimetable';
 import { usePolling } from '@/lib/usePolling';
+import { subjectShort } from '@/lib/subjectShort';
 type RequestItem={id:string;kind:string;date:string;reason:string;status:string;validation:string;decision?:string;owner:{id:string;name:string};consents:Record<string,string>;alternatives:{date:string;room_id:string;start:string;end:string}[];removes:{date:string;source_id:string}[];adds:{date:string;row:PublishedSession&{additional_hours?:number}}[];algorithm_trace?:{base_priority:number;effective_priority:number;hours_waited:number}};
 type View={utilization:Record<string,number>;faculty_hours:Record<string,number>;course_compliance:{certified:boolean;violations:string[];missing_requirements:string[];checks:{label:string;required:number[];scheduled:number[]}[]}|null;published:boolean;date:string;rows:PublishedSession[];catalog:PublishedSession[];resources:Resource[];available:Availability[];resource_windows?:Availability[];availability_date_open?:boolean;availability_start:string;availability_end:string;coverage_ids:string[];requests:RequestItem[];notifications:{id:string;message:string;at:string}[];announcements:{id:string;message:string}[];audit:{id:string;actor:string;action:string;at:string}[];fairness:{resource_week:string;hours:Record<string,number>;jain:number|null}[]};
 export function CampusWorkflows({role,section,sections,titles={},slots={},facultyId,userId,clock}:{role:Role;section?:DashboardSection;sections?:DashboardSection[];titles?:Partial<Record<DashboardSection,string>>;slots?:Partial<Record<DashboardSection,React.ReactNode>>;facultyId?:string;userId?:string;clock:string}){
@@ -31,7 +32,7 @@ export function CampusWorkflows({role,section,sections,titles={},slots={},facult
  useEffect(()=>()=>{generation.current++;},[refresh]);
  async function act(action:string,payload:Record<string,unknown>={}){setBusy(true);setError('');setMessage('');try{const r=await fetch('/api/workflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload:action==='request'?{...payload,client_id:crypto.randomUUID()}:payload})});const d=await r.json();if(!r.ok)throw new Error(d.error);setMessage(action === 'request' ? 'Request submitted. ' + (d.validation || '') : d.message || 'Action saved.');await refresh();return true;}catch(e){setError(e instanceof Error?e.message:'Action failed');return false;}finally{setBusy(false);}}
  const mine=view?.catalog.filter(r=>facultyIds(r).includes(facultyId || ''))||[];
- const rowLabel=(r:PublishedSession)=>`${r.entry_id}: S${r.semester} ${r.section}/${r.batch||'all'} ${r.course_code} ${r._one_off_date || r.day} ${r.start_time} (${r.faculty_id})`;
+ const rowLabel=(r:PublishedSession)=>`${r.entry_id}: S${r.semester} ${r.section}/${r.batch||'all'} ${subjectShort(r)} ${r._one_off_date || r.day} ${r.start_time} (${r.faculty_id})`;
  const ttBlock = <>
  {show("timetable") && <section className="rd-panel">
    <h2>Effective timetable</h2>

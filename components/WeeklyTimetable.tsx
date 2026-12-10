@@ -3,6 +3,7 @@
 import { DAYS, minutes, validatePublication, type PublishedSession } from "@/lib/publishedTimetable";
 import { DAY, dayMs, ms, ymd } from "@/lib/time";
 import { DEPARTMENT_LABEL } from "@/lib/campusConfig";
+import { facultyShort, subjectShort } from "@/lib/subjectShort";
 
 const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const label = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
@@ -19,11 +20,10 @@ export function timetableStatus(row: PublishedSession, clock: string, occurrence
   return "upcoming";
 }
 
-function shortCourse(row: PublishedSession) {
-  const words = row.course_name.match(/[A-Za-z0-9]+/g) || [];
-  if (words.length === 1) return words[0];
-  return words.filter(word => !/^(and|for|of|the|lab)$/i.test(word)).map(word => word[0].toUpperCase()).join("") || row.course_code;
-}
+/** Sessions that share a day, start and end (parallel lab batches) are shown together in one cell. */
+type Slot = PublishedSession[];
+const slotStart = (slot: Slot) => minutes(slot[0].start_time);
+const slotEnd = (slot: Slot) => minutes(slot[0].end_time);
 
 /**
  * `compact` is the narrow student layout. `expandable` (always on when compact) turns each period into a
@@ -62,19 +62,26 @@ export function WeeklyTimetable({ rows, visibleDay, clock, occurrenceDate, compa
             )}</tr></thead>
             {DAYS.map((day, index) => {
               if (visibleDay && day !== visibleDay) return null;
-              const dayRows = sessions.filter(row => row.day === day).sort((a, b) => minutes(a.start_time) - minutes(b.start_time));
-              const lanes: PublishedSession[][] = [];
+              const dayRows = sessions.filter(row => row.day === day).sort((a, b) => minutes(a.start_time) - minutes(b.start_time)
+                || (a.batch || "").localeCompare(b.batch || ""));
+              const slots: Slot[] = [];
               for (const row of dayRows) {
-                const lane = lanes.find(items => minutes(items[items.length - 1].end_time) <= minutes(row.start_time));
-                if (lane) lane.push(row);
-                else lanes.push([row]);
+                const same = slots.find(slot => slot[0].start_time === row.start_time && slot[0].end_time === row.end_time);
+                if (same) same.push(row);
+                else slots.push([row]);
+              }
+              const lanes: Slot[][] = [];
+              for (const slot of slots) {
+                const lane = lanes.find(items => slotEnd(items[items.length - 1]) <= slotStart(slot));
+                if (lane) lane.push(slot);
+                else lanes.push([slot]);
               }
               if (!lanes.length) lanes.push([]);
               return <tbody key={day}>{lanes.map((lane, laneIndex) => {
                 const cells: React.ReactNode[] = [];
                 for (let i = 0; i < bounds.length - 1;) {
-                  const row = lane.find(item => minutes(item.start_time) === bounds[i]);
-                  if (!row) {
+                  const slot = lane.find(item => slotStart(item) === bounds[i]);
+                  if (!slot) {
                     const bound = bounds[i];
                     const lunch = bound >= 750 && bound < 810;
                     const pause = lunch || (bound >= 600 && bound < 615) || (bound >= 930 && bound < 945);
@@ -82,27 +89,37 @@ export function WeeklyTimetable({ rows, visibleDay, clock, occurrenceDate, compa
                     i++;
                     continue;
                   }
-                  const end = bounds.indexOf(minutes(row.end_time));
-                  const status = clock ? timetableStatus(row, clock, occurrenceDate) : undefined;
-                  const conflict = findings.some(finding => finding.split(":")[0].split(" (")[0].split(" / ").includes(row.entry_id));
-                  const details = <>
+                  const end = bounds.indexOf(slotEnd(slot));
+                  const status = clock ? timetableStatus(slot[0], clock, occurrenceDate) : undefined;
+                  const clashes = (row: PublishedSession) => findings.some(finding => finding.split(":")[0].split(" (")[0].split(" / ").includes(row.entry_id));
+                  const conflict = slot.some(clashes);
+                  const parallel = slot.length > 1;
+                  const details = (row: PublishedSession) => <>
                     {row.faculty_name || row.faculty_id} · {row.room_id}<br />
                     {row.batch || "Whole section"}{row.session_type && ` · ${row.session_type}`}<br />
                     {row.start_time}–{row.end_time}
-                    {conflict && <><br />Schedule conflict</>}
+                    {clashes(row) && <><br />Schedule conflict</>}
                   </>;
+                  const title = (row: PublishedSession) => parallel && row.batch ? `${row.batch} · ${subjectShort(row)}` : subjectShort(row);
+                  const sep = (k: number) => k > 0 && <span className="weekly-parallel-sep" aria-hidden="true"> / </span>;
                   cells.push(<td key={i} colSpan={end - i} className={[
-                    "weekly-session", status && `weekly-${status}`, conflict && "weekly-conflict",
+                    "weekly-session", status && `weekly-${status}`, conflict && "weekly-conflict", parallel && "weekly-parallel",
                   ].filter(Boolean).join(" ")}>
                     {compact || expandable ? <details>
-                      <summary aria-label={`${row.course_name || row.course_code}, ${row.room_id}${compact ? "" : ", " + (row.faculty_name || row.faculty_id)}${status ? ", " + statusLabels[status] : ""}. Show details`}>
-                        <strong>{compact ? shortCourse(row) : row.course_code || shortCourse(row)}</strong>
-                        <span>{row.room_id}{row.batch && ` · ${row.batch}`}{!compact && row.faculty_id && ` · ${row.faculty_id}`}</span>
+                      <summary aria-label={`${slot.map(row => `${row.batch ? row.batch + " " : ""}${row.course_name || subjectShort(row)}, ${row.room_id}${compact ? "" : ", " + (row.faculty_name || row.faculty_id)}`).join("; ")}${status ? ", " + statusLabels[status] : ""}. Show details`}>
+                        {slot.map((row, k) => <span key={row.entry_id} className="weekly-part">{sep(k)}
+                          <strong>{title(row)}</strong>
+                          <span>{row.room_id}{!parallel && row.batch && ` · ${row.batch}`}{!compact && row.faculty_id && ` · ${facultyShort(row)}`}</span>
+                        </span>)}
                       </summary>
-                      <small><strong>{row.course_name || row.course_code}</strong>{!compact && row.course_code && row.course_name && <> ({row.course_code})</>}<br />{details}{!compact && status && <><br />{statusLabels[status]}</>}</small>
+                      {slot.map((row, k) => <small key={row.entry_id}>{k > 0 && <><br />/ </>}<strong>{parallel && row.batch ? `${row.batch} · ` : ""}{row.course_name || subjectShort(row)}</strong><br />{details(row)}</small>)}
+                      {!compact && status && <small><br />{statusLabels[status]}</small>}
                     </details> : <>
-                      <strong>{row.course_code}</strong><div>{row.course_name}</div>
-                      <small>{details}{status && <><br />{statusLabels[status]}</>}</small>
+                      {slot.map((row, k) => <div key={row.entry_id} className="weekly-part">{sep(k)}
+                        <strong>{title(row)}</strong><div>{row.course_name}</div>
+                        <small>{details(row)}</small>
+                      </div>)}
+                      {status && <small>{statusLabels[status]}</small>}
                     </>}
                   </td>);
                   i = end;

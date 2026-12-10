@@ -6,6 +6,7 @@
  * occupancy, not attendance.
  */
 import { DAYS, facultyIds, minutes, type CsvResource, type PublishedSession } from "./publishedTimetable";
+import { subjectShort } from "./subjectShort";
 
 export type Interval = [number, number];
 export type Severity = "ok" | "watch" | "problem";
@@ -102,7 +103,7 @@ export function initialsOf(name: string, id: string): string {
 
 export function sessionLine(r: PublishedSession): string {
   const who = `Sem ${r.semester} ${r.section}${r.batch ? "/" + r.batch : ""}`;
-  return `${r.course_code} ${r.session_type} ${r.start_time}–${r.end_time} · ${r.room_id} · ${r.faculty_id} · ${who}`;
+  return `${subjectShort(r)} ${r.session_type} ${r.start_time}–${r.end_time} · ${r.room_id} · ${r.faculty_id} · ${who}`;
 }
 
 /* ───────────────────────── profile of any set of sessions ───────────────────────── */

@@ -3,6 +3,7 @@ import { DoorOpen } from "lucide-react";
 import { DAYS } from "@/lib/publishedTimetable";
 import { DAY_FULL, LIMITS, WEEK_ROOM_HOURS, fmtHours, groupRooms, pct, type DeptStats, type RoomStat } from "@/lib/deptStats";
 import { FlagBadges, Panel, Ring, SidePanel, WeekGrid, pressable, tip, tipImg, toneOf } from "./ui";
+import { subjectShort } from "@/lib/subjectShort";
 
 function RoomRow({ r, onOpen }: { r: RoomStat; onOpen: () => void }) {
   const tone = r.severity === "ok" ? "accent" : toneOf(r.severity);
@@ -39,7 +40,7 @@ function RoomDetail({ r }: { r: RoomStat }) {
         </dl>
       </div>
       <h3 className="ds-h3">Full week</h3>
-      <WeekGrid rows={r.profile.rows} label={x => ({ main: x.course_code, sub: `${x.semester}${x.section}${x.batch ? "/" + x.batch : ""}` })} />
+      <WeekGrid rows={r.profile.rows} label={x => ({ main: subjectShort(x), sub: `${x.semester}${x.section}${x.batch ? "/" + x.batch : ""}` })} />
     </div>
   );
 }

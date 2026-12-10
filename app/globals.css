@@ -390,6 +390,11 @@ tr:hover td:not(.weekly-grid td) {
 .weekly-expandable details[open]{text-align:left}
 .weekly-expandable summary span{display:block;font-size:10px;line-height:1.35}
 .weekly-expandable summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.weekly-grid .weekly-parallel{min-width:220px}
+.weekly-grid .weekly-part{display:inline-block;vertical-align:top}
+.weekly-expandable summary .weekly-part{display:inline-block}
+.weekly-grid .weekly-parallel-sep{display:inline!important;font-weight:700;padding:0 6px;font-size:13px!important}
+.weekly-grid .weekly-parallel .weekly-part strong{display:inline}
 
 .dashboard-nav{overflow-y:auto;gap:16px}
 .dashboard-nav-brand h2{margin:0;color:var(--ac);font-size:19px}

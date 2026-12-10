@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { DAYS, minutes, type PublishedSession } from "@/lib/publishedTimetable";
 import { DAY_END, DAY_FULL, DAY_START, HOURS, clock, covered, sessionLine, type Flag, type GridCell, type IconKey, type Profile, type Severity } from "@/lib/deptStats";
+import { subjectShort } from "@/lib/subjectShort";
 
 /* ───────────── tooltips: any element with data-tip shows one ───────────── */
 
@@ -196,7 +197,7 @@ function packLanes(rows: PublishedSession[]): PublishedSession[][] {
 export function Block({ r, main, sub, clash, who }: { r: PublishedSession; main: string; sub?: string; clash?: boolean; who?: string }) {
   const s = minutes(r.start_time), e = minutes(r.end_time);
   return (
-    <span className={`ds-block${clash ? " is-clash" : ""}`} style={{ left: pos(s), width: wide(s, e) }} {...tipImg(`${who ? who + " · " : ""}${r.course_code} (${r.session_type})\n${DAY_FULL[DAYS.indexOf(r.day)]} ${r.start_time}–${r.end_time}\n${r.room_id} · Sem ${r.semester} ${r.section}${r.batch ? "/" + r.batch : ""}${clash ? "\nOverlaps another session" : ""}`)}>
+    <span className={`ds-block${clash ? " is-clash" : ""}`} style={{ left: pos(s), width: wide(s, e) }} {...tipImg(`${who ? who + " · " : ""}${subjectShort(r)} (${r.session_type})\n${DAY_FULL[DAYS.indexOf(r.day)]} ${r.start_time}–${r.end_time}\n${r.room_id} · Sem ${r.semester} ${r.section}${r.batch ? "/" + r.batch : ""}${clash ? "\nOverlaps another session" : ""}`)}>
       <b>{main}</b>{sub && <small>{sub}</small>}
     </span>
   );

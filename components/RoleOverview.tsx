@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DAYS, minutes, type PublishedSession, type Role, type Submission } from "@/lib/publishedTimetable";
 import { WeeklyTimetable, timetableStatus } from "./WeeklyTimetable";
+import { subjectShort } from "@/lib/subjectShort";
 import { REQUEST_LABELS } from "./FacultyRequests";
 import { DeptStats } from "./stats/DeptStats";
 import { usePolling } from "@/lib/usePolling";
@@ -76,8 +77,8 @@ export function TodaySchedule({ rows, clock, date, role, published, title = "Tod
             return <li key={r.entry_id + r.start_time} className={`ov-slot ov-${s}${isNext ? " ov-next" : ""}`} aria-current={isNext ? "true" : undefined}>
               <time className="ov-time">{r.start_time}<span>{r.end_time}</span></time>
               <div className="ov-what">
-                <strong>{r.course_name || r.course_code}</strong>
-                <span>{[r.course_code && r.course_name ? r.course_code : "", r.session_type, r.room_id, where(r)].filter(Boolean).join(" · ")}</span>
+                <strong>{subjectShort(r)}</strong>
+                <span>{[r.course_name, r.session_type, r.room_id, where(r)].filter(Boolean).join(" · ")}</span>
               </div>
               {isNext ? <em className="ov-flag">Next</em> : s === "running" ? <em className="ov-flag ov-flag-now">Now</em> : s === "completed" ? <em className="ov-flag ov-flag-done">Done</em> : null}
             </li>;

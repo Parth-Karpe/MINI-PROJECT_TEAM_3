@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChartGantt, LayoutGrid, Table2 } from "lucide-react
 import { DAYS, minutes, type PublishedSession } from "@/lib/publishedTimetable";
 import { DAY_FULL, bySeverityDesc, clock, fmtDur, fmtHours, type DeptStats, type FacultyStat } from "@/lib/deptStats";
 import { Block, FlagBadges, HourAxis, MixBar, Panel, Ring, SidePanel, Tabs, WeekGrid, WeekStrip, pressable, tip, toneOf, type Tone } from "./ui";
+import { subjectShort } from "@/lib/subjectShort";
 
 type View = "cards" | "table" | "timeline";
 
@@ -66,12 +67,12 @@ function FacultyDetail({ f }: { f: FacultyStat }) {
       <MixBar morning={f.profile.morningMin} afternoon={f.profile.afternoonMin} />
       <div className="ds-mix-legend"><span className="am">{(f.profile.morningMin / 60).toFixed(1)} h morning</span><span className="pm">{(f.profile.afternoonMin / 60).toFixed(1)} h afternoon</span></div>
       <h3 className="ds-h3">Full week</h3>
-      <WeekGrid rows={f.profile.rows} label={r => ({ main: r.course_code, sub: r.room_id })} />
+      <WeekGrid rows={f.profile.rows} label={r => ({ main: subjectShort(r), sub: r.room_id })} />
       <h3 className="ds-h3">Courses</h3>
       <ul className="ds-courses">
         {f.courses.map(c => (
           <li key={c.code} {...tip(`${c.name}\n${c.sessions} session${c.sessions === 1 ? "" : "s"} · ${fmtHours(c.hours)} a week\n${c.groups.join(", ")}`)}>
-            <div><b>{c.code}</b><span>{c.name}</span></div>
+            <div><b>{subjectShort({ course_name: c.name })}</b><span>{c.name}</span></div>
             <small>{c.types.join(", ")} · {c.groups.join(", ")}</small>
             <em>{fmtHours(c.hours)}</em>
           </li>
@@ -148,7 +149,7 @@ function Timeline({ list, focus, setFocus }: { list: FacultyStat[]; focus: strin
               {teaching.map(({ f, rows }) => (
                 <div key={f.id} className={`ds-tl-row${hot && hot !== f.id ? " is-dim" : ""}`} onMouseEnter={() => setHot(f.id)} onMouseLeave={() => setHot(null)}>
                   <span className="ds-tl-who" {...tip(`${f.name}\n${f.id}`)}>{f.initials}</span>
-                  <div className="ds-track">{rows.map((r: PublishedSession) => <Block key={r.entry_id} r={r} main={r.course_code} who={f.name} />)}</div>
+                  <div className="ds-track">{rows.map((r: PublishedSession) => <Block key={r.entry_id} r={r} main={subjectShort(r)} who={f.name} />)}</div>
                 </div>
               ))}
             </div>
