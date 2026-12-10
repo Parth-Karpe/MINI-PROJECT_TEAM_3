@@ -253,6 +253,7 @@
 .ds-block.is-clash { color: #2a0b08; background: rgba(240, 102, 90, 0.88); border-color: var(--ds-coral); }
 
 /* ───────── side panel ───────── */
+.ds.ds-portal { position: static; max-width: none; margin: 0; padding: 0; }
 .ds-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(5, 9, 18, 0.55); animation: ds-fade 0.2s both; }
 .ds-side {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(580px, 100vw); padding: 30px 28px 40px; overflow-y: auto;

@@ -6,6 +6,7 @@ import {
 import { DAYS, minutes, type PublishedSession } from "@/lib/publishedTimetable";
 import { DAY_END, DAY_FULL, DAY_START, HOURS, clock, covered, sessionLine, type Flag, type GridCell, type IconKey, type Profile, type Severity } from "@/lib/deptStats";
 import { subjectShort } from "@/lib/subjectShort";
+import { createPortal } from "react-dom";
 
 /* ───────────── tooltips: any element with data-tip shows one ───────────── */
 
@@ -285,15 +286,18 @@ export function SidePanel({ open, onClose, label, children }: { open: boolean; o
       (opener && opener !== document.body && opener.isConnected ? opener : document.querySelector<HTMLElement>('.ds-tabs [role="tab"][aria-selected="true"]'))?.focus?.();
     };
   }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <>
+  if (!open || typeof document === "undefined") return null;
+  // Portal to <body>: the animated stats view is its own stacking context, so a panel rendered inside it
+  // would sit under later page content such as the timetable's sticky header row.
+  return createPortal(
+    <div className="ds ds-portal">
       <div className="ds-backdrop" onClick={onClose} />
       <aside className="ds-side" role="dialog" aria-modal="true" aria-label={label} ref={ref}>
         <button type="button" className="ds-close" onClick={onClose} aria-label="Close details"><X size={16} /></button>
         {children}
       </aside>
-    </>
+    </div>,
+    document.body,
   );
 }
 
