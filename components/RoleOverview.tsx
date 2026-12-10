@@ -6,6 +6,7 @@ import { WeeklyTimetable, timetableStatus } from "./WeeklyTimetable";
 import { subjectShort } from "@/lib/subjectShort";
 import { REQUEST_LABELS } from "./FacultyRequests";
 import { DeptStats } from "./stats/DeptStats";
+import { FacultyMasterTimetable } from "./FacultyMasterTimetable";
 import { usePolling } from "@/lib/usePolling";
 
 /** The parts of the live /api/workflow view that the overview reads. Everything shown comes from here. */
@@ -14,7 +15,7 @@ type Resource = { id: string; type?: string | null; parent?: string };
 interface OverviewData {
   published: boolean; date: string; rows: PublishedSession[]; resources: Resource[];
   requests: Request[]; notifications: { id: string; message: string; at: string }[]; announcements: { id: string; message: string }[];
-  utilization: Record<string, number>; draft: Submission | null; publication: (Submission & { term_start?: string; term_end?: string }) | null;
+  utilization: Record<string, number>; weekly_rows?: PublishedSession[]; draft: Submission | null; publication: (Submission & { term_start?: string; term_end?: string }) | null;
 }
 
 const OPEN = ["pending_hod", "pending_consent", "waitlisted"];
@@ -229,10 +230,13 @@ function PersonalOverview({ data, clock, date, role, userId, facultyId }: { data
       {announcement.length > 0 && <><h3 className="ov-h3">Latest announcement</h3><Messages items={announcement} empty="" /></>}
     </section>;
   }
-  return <div className="ov-split">
+  return <>
+    {role === "faculty" && <FacultyMasterTimetable rows={data.weekly_rows || []} clock={clock} />}
+    <div className="ov-split">
     <TodaySchedule rows={data.rows} clock={clock} date={date} role={role} published={data.published} title={role === "faculty" ? "Today's teaching" : "Today's classes"} />
     {attention}
-  </div>;
+  </div>
+  </>;
 }
 
 export function RoleOverview({ role, clock, userId, facultyId }: { role: Role; clock: string; userId?: string; facultyId?: string }) {

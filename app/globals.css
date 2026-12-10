@@ -743,3 +743,25 @@ a.ov-card:hover{border-color:var(--ac);box-shadow:0 6px 18px rgba(36,84,230,.12)
 .rd-header h1{font-weight:800;margin:0 0 2px}
 .rd-header p{margin:0}
 .rd-hod .rd-header{background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:16px 22px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+
+/* Faculty master timetable: one hue per class (--fm-h); pale = done, strong = now, medium = upcoming */
+.fm-panel{margin-bottom:16px}
+.fm-legend{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;margin:4px 0 12px;padding:0;font-size:12.5px}
+.fm-legend li{display:flex;align-items:center;gap:6px}
+.fm-legend .fm-legend-status{--fm-h:220;color:var(--mu)}
+.fm-legend .fm-legend-status:first-of-type{margin-left:12px}
+.fm-swatch{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid hsl(var(--fm-h) 45% 55%)}
+.fm-grid{min-width:1100px;background:#fdfcf7;color:#18202b;border:1px solid #a79a8b}
+.fm-grid th,.fm-grid td{border:1px solid #b4aa9c!important;text-align:center!important;padding:7px!important;font-size:11px!important;min-width:42px}
+.fm-grid thead th{background:#efc397!important;color:#25211d!important;position:static}
+.fm-grid tbody th{background:#f1ece3;color:#25211d;min-width:90px;position:static}
+.fm-grid .fm-free{background:#faf9f5}
+.fm-grid .fm-break{background:#eee6d9;color:#716d64;font-size:10px!important}
+.fm-grid .fm-session{min-width:110px;line-height:1.3}
+.fm-grid .fm-session strong{display:block;font-size:12px}
+.fm-grid .fm-session span{display:block}
+.fm-grid .fm-session em{display:block;font-style:normal;font-weight:600;margin-top:2px;font-size:10.5px}
+.fm-completed{background:hsl(var(--fm-h) 40% 95%)!important;color:hsl(var(--fm-h) 12% 55%)!important}
+.fm-upcoming{background:hsl(var(--fm-h) 70% 84%)!important;color:hsl(var(--fm-h) 60% 18%)!important}
+.fm-running{background:hsl(var(--fm-h) 75% 62%)!important;color:hsl(var(--fm-h) 80% 10%)!important;box-shadow:inset 0 0 0 2px hsl(var(--fm-h) 70% 30%)}
+.fm-legend .fm-completed,.fm-legend .fm-upcoming,.fm-legend .fm-running{box-shadow:none}
