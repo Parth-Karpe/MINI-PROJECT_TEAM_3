@@ -266,3 +266,27 @@ def test_staff_room_search_is_not_limited_by_one_class_group(engine):
     assert {'R2','LAB6'} <= found
     # A room busy for only part of the window is not offered.
     assert 'R1' not in {r['id'] for r in engine.execute(SV,'view',dict(date='2026-11-09',start='09:30',end='10:30'))['available']}
+
+def test_section_upload_lock_refuses_a_stale_base(engine):
+    current=view(engine)['publication']['id']
+    engine.execute(ADMIN,'upload_draft',dict(draft=dict(id='v2',rows=copy.deepcopy(ROWS)),source_id=current,require_base=True))
+    # A second upload built on the old base must not overwrite the newer draft.
+    with pytest.raises(ValueError,match='changed'):
+        engine.execute(ADMIN,'upload_draft',dict(draft=dict(id='v3',rows=copy.deepcopy(ROWS)),source_id=current,require_base=True))
+    assert view(engine)['draft']['id']=='v2'
+
+def test_first_section_upload_requires_an_empty_timetable(tmp_path):
+    service=CampusWorkflow(str(tmp_path/'fresh.db'))
+    service.execute(ADMIN,'upload_draft',dict(draft=dict(id='s1',rows=copy.deepcopy(ROWS[:1])),source_id=None,require_base=True))
+    with pytest.raises(ValueError):
+        service.execute(ADMIN,'upload_draft',dict(draft=dict(id='s2',rows=copy.deepcopy(ROWS[:1])),source_id=None,require_base=True))
+
+def test_reference_lists_are_admin_only_validated_and_visible_to_staff(engine):
+    with pytest.raises(ValueError):engine.execute(HOD,'faculty_master',dict(records=[dict(id='AK',name='Amit')]))
+    with pytest.raises(ValueError,match='unique'):engine.execute(ADMIN,'faculty_master',dict(records=[dict(id='AK'),dict(id='AK')]))
+    engine.execute(ADMIN,'faculty_master',dict(records=[dict(id='AK',name='Amit K'),dict(id='SV',name='Sneha V')]))
+    engine.execute(ADMIN,'subject_mapping',dict(records=[dict(faculty_id='AK',course_code='C1',semester='5',section='A')]))
+    staff=view(engine)
+    assert [f['id'] for f in staff['faculty_master']]==['AK','SV'] and staff['subject_mapping'][0]['batch']==''
+    student=engine.execute(STUDENT,'view',dict(date='2026-11-09'))
+    assert 'faculty_master' not in student and 'subject_mapping' not in student

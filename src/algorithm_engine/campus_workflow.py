@@ -341,8 +341,12 @@ class CampusWorkflow:
             if role!='admin':raise ValueError('Only Admin uploads drafts')
             draft=p.get('draft')
             if not isinstance(draft,dict) or not draft.get('id') or not 1<=len(draft.get('rows',[]))<=2000:raise ValueError('Invalid timetable draft')
-            if p.get('source_id') and (s.get('draft') or s.get('publication') or {}).get('id')!=p['source_id']:
+            current=(s.get('draft') or s.get('publication') or {}).get('id')
+            if p.get('source_id') and current!=p['source_id']:
                 raise ValueError('The timetable changed. Refresh and select the current session.')
+            # Section uploads merge into the current timetable; refuse if it changed meanwhile.
+            if p.get('require_base') and current!=(p.get('source_id') or None):
+                raise ValueError('The timetable changed while this section was uploading. Upload the section again.')
             s['draft']=copy.deepcopy(draft)
             self.notify(s,['hod'],'A timetable draft is ready for review')
         elif action=='import_resources':
@@ -430,6 +434,24 @@ class CampusWorkflow:
                 if key in keys:raise ValueError('Duplicate course rule')
                 keys.add(key)
             s['course_rules']=records
+        elif action in ('faculty_master','subject_mapping'):
+            # Reference lists for timetable checks. They do not create login accounts.
+            if role!='admin':raise ValueError('Only Admin imports reference data')
+            records=p.get('records',[])
+            if not isinstance(records,list) or not 1<=len(records)<=5000 or not all(isinstance(r,dict) for r in records):
+                raise ValueError('Import 1 to 5000 records')
+            if action=='faculty_master':
+                seen=set()
+                for r in records:
+                    fid=r.get('id')
+                    if not isinstance(fid,str) or not re.fullmatch(r'[A-Z0-9_-]{1,40}',fid) or fid in seen:
+                        raise ValueError('Faculty IDs must be unique, upper case letters, digits, _ or -')
+                    seen.add(fid)
+                s['faculty_master']=[dict(id=r['id'],name=str(r.get('name') or r['id'])[:120]) for r in records]
+            else:
+                fields=('faculty_id','course_code','course_name','semester','section','batch','session_type')
+                if any(not r.get('faculty_id') or not r.get('course_code') for r in records):raise ValueError('Each mapping needs faculty_id and course_code')
+                s['subject_mapping']=[{k:str(r.get(k) or '') for k in fields} for r in records]
         elif action=='request':
             if role not in ('faculty','student'): raise ValueError('Faculty or student request required')
             client_id=p.get('client_id')
@@ -667,7 +689,11 @@ class CampusWorkflow:
                 report=utilization_report(allocations,resources,hours(d,'08:00'),hours(d,'17:00'))
                 for rid,percentage in report.items():stats[rid]=stats.get(rid,0)+percentage/len(days)
         compliance=self.course_compliance((s['publication'] or {}).get('rows',[]),s.get('course_rules',[]))
-        return dict(draft=s.get('draft') if role in ('admin','hod') else None,course_compliance=compliance if role in ('admin','hod') else None,utilization=stats,faculty_hours=workload,weekly_occupancy=weekly_occupancy,weekly_rows=weekly,catalog=catalog,approved_info=info,date=day,rows=personal,requests=requests,resources=visible_resources,available=availability,resource_windows=resource_windows,availability_date_open=date_open,availability_start=start,availability_end=end,coverage_ids=coverage_ids,notifications=notifications[-100:],announcements=s['announcements'][-20:],fairness=measurements if role in ('hod','admin') else [],audit=s['audit'][-100:] if role in ('hod','admin') else [],publication=s['publication'] if role in ('admin','hod') else None,published=bool(s['publication']))
+        staff=role in ('admin','hod')
+        references=dict(faculty_master=s.get('faculty_master',[]),subject_mapping=s.get('subject_mapping',[]),
+                        resource_master=[{**meta,'id':rid} for rid,meta in sorted(s.get('imported_resources',{}).items())],
+                        draft_compliance=self.course_compliance(s['draft']['rows'],s.get('course_rules',[])) if s.get('draft') else None) if staff else {}
+        return dict(**references,draft=s.get('draft') if role in ('admin','hod') else None,course_compliance=compliance if role in ('admin','hod') else None,utilization=stats,faculty_hours=workload,weekly_occupancy=weekly_occupancy,weekly_rows=weekly,catalog=catalog,approved_info=info,date=day,rows=personal,requests=requests,resources=visible_resources,available=availability,resource_windows=resource_windows,availability_date_open=date_open,availability_start=start,availability_end=end,coverage_ids=coverage_ids,notifications=notifications[-100:],announcements=s['announcements'][-20:],fairness=measurements if role in ('hod','admin') else [],audit=s['audit'][-100:] if role in ('hod','admin') else [],publication=s['publication'] if role in ('admin','hod') else None,published=bool(s['publication']))
 
     def course_compliance(self,rows,rules):
         violations=[];checks=[]

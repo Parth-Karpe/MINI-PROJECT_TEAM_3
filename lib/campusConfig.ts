@@ -18,3 +18,12 @@ export const DEFAULT_STUDENT_GROUP = { semester: 5, section: "A", batch: "A1" };
 
 /** Python engine address used when ALGORITHM_ENGINE_URL is not set (local development). */
 export const LOCAL_ENGINE_URL = "http://127.0.0.1:8000";
+
+/** Semesters accepted in timetable CSVs this term (odd term). Use [2, 4, 6, 8] for an even term. */
+export const SEMESTERS = [1, 3, 5, 7];
+
+/** Divisions (sections). Each division has lab batches {division}1 and {division}2, e.g. A1/A2. */
+export const DIVISIONS = ["A", "B"];
+
+/** Section timetables the Admin is expected to upload this term; shown as Pending until uploaded. */
+export const EXPECTED_SECTIONS = [3, 5, 7].flatMap(semester => DIVISIONS.map(division => ({ semester, division })));
