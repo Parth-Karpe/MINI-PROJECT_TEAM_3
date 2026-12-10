@@ -64,7 +64,7 @@ export function FacultyMasterTimetable({ rows, clock }: { rows: PublishedSession
                   <strong>{subjectShort(r)}</strong>
                   <span>Sem {r.semester} {r.section}{r.batch ? ` / ${r.batch}` : ""}</span>
                   <span>{r.room_id}</span>
-                  <em>{status === "completed" ? "✓ Done" : status === "running" ? "● Now" : r.start_time + "–" + r.end_time}</em>
+                  {status === "running" && <em>● Now</em>}
                 </td>);
                 i = end;
               }
